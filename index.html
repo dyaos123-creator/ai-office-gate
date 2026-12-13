@@ -25,7 +25,12 @@
     if (!r.ok) throw new Error('address fetch ' + r.status);
     const d = await r.json();
     if (!d.url) throw new Error('no url');
-    location.replace(d.url + location.search);
+    let target = d.url + location.search;
+    // serveo 무료 터널의 브라우저 경고 페이지를 건너뛴다
+    if (d.url.includes('serveousercontent.com') && !target.includes('serveo-skip-browser-warning')) {
+      target += (location.search ? '&' : '?') + 'serveo-skip-browser-warning=true';
+    }
+    location.replace(target);
   } catch (e) {
     msg.innerHTML = '방 주소를 불러오지 못했어요. 잠시 후 새로고침해 주세요.';
   }
