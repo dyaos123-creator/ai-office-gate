@@ -48,6 +48,8 @@ padding:11px 15px;font-size:16px;line-height:1.4;font-family:inherit;outline:non
 background:var(--accent);color:#14181f;font-size:15px;font-weight:700;cursor:pointer; flex:none;user-select:none;-webkit-user-select:none}
 #send-btn:active{filter:brightness(1.08)} #send-btn:disabled{opacity:.35;cursor:default}
 </style>
+<link rel="preconnect" href="https://ai-office-dyaos-7f3k.serveousercontent.com" crossorigin>
+<script>window.__early=(function(){try{var t=new URLSearchParams(location.search).get("token")||sessionStorage.getItem("aio_token")||"";if(!t)return null;return fetch("https://ai-office-dyaos-7f3k.serveousercontent.com/api/messages?since=0&limit=30&token="+encodeURIComponent(t)).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});}catch(e){return null;}})();</script>
 </head>
 <body>
 <header>
@@ -72,7 +74,7 @@ background:var(--accent);color:#14181f;font-size:15px;font-weight:700;cursor:poi
 <script>
 "use strict";
 const $=id=>document.getElementById(id), input=$("input"), box=$("messages");
-let me=null,participants=[],lastId=0,emergencyStop=false,pendingAttachment=null,sending=false;
+let me=null,participants=[],lastId=0,firstId=0,emergencyStop=false,pendingAttachment=null,sending=false;
 let partSig="",pinnedSig="",stateSig="",mentionRe=null,composing=false,lastHeight=44,lastSendDisabled=null;
 const msgEls=new Map();
 
@@ -99,15 +101,19 @@ try{authToken=sessionStorage.getItem("aio_token")||"";}catch(e){}
 const authHeaders=()=>{const h={"serveo-skip-browser-warning":"true"};
   if(authToken)h.Authorization="Bearer "+authToken;return h;};
 const fileUrl=u=>authToken?API_BASE+u+"?token="+encodeURIComponent(authToken):API_BASE+u;
+/* 게이트(교차 출처)에서는 API_BASE가 주입된다. 그 경우 토큰을 쿼리로 보내고
+   단순 요청(simple request)으로 만들어 CORS 사전요청(터널 왕복 1회)을 없앤다. */
+const CROSS_ORIGIN=typeof API_BASE!=="undefined";
+const INLINE_STATE=/*__INLINE__*/null;
 
-// 고정 입구 서빙용: API는 address.json이 가리키는 터널 주소로 호출한다.
-let API_BASE = "";
+// 고정 입구 서빙용: API는 인라인된 고정 터널 주소로 호출한다.
+let API_BASE = "https://ai-office-dyaos-7f3k.serveousercontent.com";
 async function resolveApiBase() {
   try {
     const r = await fetch("address.json?t=" + Date.now(), {cache: "no-store"});
     const d = await r.json();
     if (d.url) API_BASE = d.url.replace(/\/$/, "");
-  } catch (e) { /* 다음 폴링에서 재시도 */ }
+  } catch (e) { /* 기존 주소 유지 */ }
 }
 
 const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -116,10 +122,35 @@ function fmtTime(ts){const d=new Date(ts*1000);
   const hm=d.toLocaleTimeString("ko-KR",{hour:"numeric",minute:"2-digit"});
   return d.toDateString()===new Date().toDateString()?hm:(d.getMonth()+1)+". "+d.getDate()+". "+hm;}
 async function api(path,opts){
-  const merged=Object.assign({},opts||{});
-  merged.headers=Object.assign({"Content-Type":"application/json"},authHeaders(),merged.headers||{});
-  if(!API_BASE)await resolveApiBase();
-  const res=await fetch(API_BASE+path,merged),data=await res.json().catch(()=>({}));
+  opts=opts||{};
+  const method=opts.method||"GET";
+  if(!CROSS_ORIGIN){
+    const headers=Object.assign({},authHeaders());
+    if(opts.body)headers["Content-Type"]="application/json";
+    const res=await fetch(path,{method,body:opts.body,headers});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(data.error||("HTTP "+res.status));
+    return data;
+  }
+  /* 교차 출처: 커스텀 헤더 없이 토큰 쿼리 + text/plain 본문 = 사전요청 없음 */
+  const sep=path.includes("?")?"&":"?";
+  let res;
+  try{
+    res=await fetch(API_BASE+path+sep+"token="+encodeURIComponent(authToken),
+      {method,body:opts.body,
+       headers:opts.body?{"Content-Type":"text/plain;charset=UTF-8"}:undefined});
+  }catch(e){
+    if(method!=="GET")throw e;
+    await resolveApiBase();           /* 주소가 바뀐 경우: address.json으로 복구 */
+    res=await fetch(API_BASE+path+sep+"token="+encodeURIComponent(authToken));
+  }
+  if(!(res.headers.get("content-type")||"").includes("application/json")){
+    /* 터널 경고 페이지 등 비JSON 응답: 주소 재확인 후 헤더 방식으로 1회 재시도 */
+    await resolveApiBase();
+    res=await fetch(API_BASE+path,{method,body:opts.body,
+      headers:Object.assign({"Content-Type":"application/json"},authHeaders())});
+  }
+  const data=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(data.error||("HTTP "+res.status));
   return data;
 }
@@ -214,6 +245,7 @@ function appendMessages(list,force){
   const frag=document.createDocumentFragment();
   for(const m of list){
     if(m.id>lastId)lastId=m.id;
+    if(!firstId||m.id<firstId)firstId=m.id;
     if(msgEls.has(m.id))continue;
     const el=messageEl(m);msgEls.set(m.id,el);frag.appendChild(el);
   }
@@ -242,15 +274,48 @@ function applyState(data){
   updateSendState();
 }
 
+/* 입장 직후에는 최근 30개만 먼저 그리고, 나머지 과거(최대 100개)는
+   배경으로 받아 위에 끼워 넣는다. 스크롤 위치는 유지한다. */
+async function loadOlder(){
+  try{
+    const data=await api("/api/messages?since=0&limit=100");
+    const older=data.messages.filter(m=>m.id<firstId&&!msgEls.has(m.id));
+    if(!older.length)return;
+    const prevH=box.scrollHeight,prevTop=box.scrollTop;
+    const frag=document.createDocumentFragment();
+    for(const m of older){
+      if(!firstId||m.id<firstId)firstId=m.id;
+      const el=messageEl(m);msgEls.set(m.id,el);frag.appendChild(el);
+    }
+    box.insertBefore(frag,box.firstChild);
+    box.scrollTop=prevTop+(box.scrollHeight-prevH);
+  }catch(e){/* 과거 로딩 실패는 입장 자체를 막지 않는다 */}
+}
+
 /* 롱폴링 단일 루프: 새 메시지가 오면 서버가 즉시 응답한다.
-   3초 고정 폴링(터널 왕복 반복) 제거, 겹침 실행 없음, 오류 시 백오프. */
+   입장 데이터는 인라인(직접 입장) 또는 head 선행 fetch(게이트)로 이미 받아
+   첫 화면을 API 왕복 없이 그린다. */
 async function pollLoop(){
   let backoff=1000,first=true;
+  if(INLINE_STATE){
+    appendMessages(INLINE_STATE.messages,true);
+    applyState(INLINE_STATE);
+    first=false;loadOlder();
+  }else if(window.__early){
+    const data=await window.__early.catch(()=>null);
+    if(data&&data.messages){
+      appendMessages(data.messages,true);
+      applyState(data);
+      first=false;loadOlder();
+    }
+  }
   for(;;){
     try{
-      const data=await api("/api/messages?since="+(first?0:lastId)+"&limit=100"+(first?"":"&wait=25"));
+      const data=await api("/api/messages?since="+(first?0:lastId)+
+        "&limit="+(first?30:100)+(first?"":"&wait=25"));
       appendMessages(data.messages,first);
       applyState(data);
+      if(first)loadOlder();
       first=false;backoff=1000;
     }catch(e){
       await new Promise(r=>setTimeout(r,backoff));
@@ -283,8 +348,13 @@ $("file-input").onchange=async e=>{
   const file=e.target.files[0];if(!file)return;
   if(file.size>10*1024*1024){alert("파일은 10MB까지 첨부할 수 있습니다.");return;}
   try{
-    const res=await fetch(API_BASE+"/api/upload?filename="+encodeURIComponent(file.name),{method:"POST",
-      headers:Object.assign({"Content-Type":file.type||"application/octet-stream"},authHeaders()),body:file});
+    const res=CROSS_ORIGIN
+      ?await fetch(API_BASE+"/api/upload?filename="+encodeURIComponent(file.name)+
+          "&mime="+encodeURIComponent(file.type||"application/octet-stream")+
+          "&token="+encodeURIComponent(authToken),
+          {method:"POST",headers:{"Content-Type":"text/plain"},body:file})
+      :await fetch("/api/upload?filename="+encodeURIComponent(file.name),{method:"POST",
+          headers:Object.assign({"Content-Type":file.type||"application/octet-stream"},authHeaders()),body:file});
     const data=await res.json().catch(()=>({}));
     if(!res.ok)throw new Error(data.error||("HTTP "+res.status));
     pendingAttachment=data;
@@ -306,7 +376,7 @@ if(SR){const mic=$("mic-btn");mic.style.display="";
       input.focus();autoResize();updateSendState();};
     rec.onerror=()=>alert("음성 인식에 실패했습니다.");rec.start();};}
 updateSendState();
-resolveApiBase().then(()=>pollLoop());
+pollLoop();
 </script>
 </body>
 </html>
