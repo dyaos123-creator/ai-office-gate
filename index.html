@@ -216,7 +216,7 @@ function messageEl(m){
   const canDelete=me&&(me.is_owner||m.participant_id===me.id);
   let att="";
   if(m.attachment)att=(m.attachment.mime||"").startsWith("image/")
-    ?`<img src="${fileUrl(m.attachment.url)}" alt="${esc(m.attachment.filename)}">`
+    ?`<img loading="lazy" decoding="async" src="${fileUrl(m.attachment.url)}" alt="${esc(m.attachment.filename)}">`
     :`<a class="file" href="${fileUrl(m.attachment.url)}" download="${esc(m.attachment.filename)}">📎 ${esc(m.attachment.filename)}</a>`;
   wrap.innerHTML=`<div class="avatar" style="background:${m.color}">${esc(m.name[0])}</div>
     <div class="body"><div class="meta"><b style="color:${m.color}">${esc(m.name)}</b>
@@ -292,34 +292,84 @@ async function loadOlder(){
   }catch(e){/* 과거 로딩 실패는 입장 자체를 막지 않는다 */}
 }
 
+/* 재입장 즉시 렌더: 마지막 상태를 이 기기(localStorage)에 저장해 두고
+   다음 입장 때 네트워크를 기다리지 않고 먼저 그린 뒤 배경으로 동기화한다.
+   토큰은 저장하지 않는다. 캐시가 없거나 토큰이 없으면 기존 경로 그대로다. */
+const CACHE_KEY="aio_state_cache_v1";
+let cacheTimer=null;
+function saveCache(data){
+  if(cacheTimer)return;
+  cacheTimer=setTimeout(()=>{cacheTimer=null;
+    try{
+      const prev=JSON.parse(localStorage.getItem(CACHE_KEY)||"null");
+      const byId=new Map((prev&&prev.messages||[]).map(m=>[m.id,m]));
+      for(const m of data.messages||[])byId.set(m.id,m);
+      const messages=[...byId.values()].sort((a,b)=>a.id-b.id).slice(-50);
+      localStorage.setItem(CACHE_KEY,JSON.stringify({messages,
+        pinned:data.pinned||(prev&&prev.pinned)||[],
+        participants:data.participants||(prev&&prev.participants),
+        me:data.me||(prev&&prev.me),
+        emergency_stop:data.emergency_stop!==undefined?data.emergency_stop:prev&&prev.emergency_stop,
+        room_name:data.room_name||(prev&&prev.room_name),
+        saved_at:Date.now()}));
+    }catch(e){/* 저장 실패(용량/차단)는 입장에 영향 없음 */}
+  },300);
+}
+function loadCache(){
+  if(!authToken)return null;
+  try{
+    const c=JSON.parse(localStorage.getItem(CACHE_KEY)||"null");
+    return c&&c.messages&&c.messages.length&&c.me?c:null;
+  }catch(e){return null;}
+}
+function deferOlder(){
+  /* 과거 로딩은 첫 화면/동기화와 경합하지 않게 유휴 시점에 미룬다 */
+  const run=()=>loadOlder();
+  if(window.requestIdleCallback)requestIdleCallback(run,{timeout:3000});
+  else setTimeout(run,1200);
+}
+
 /* 롱폴링 단일 루프: 새 메시지가 오면 서버가 즉시 응답한다.
-   입장 데이터는 인라인(직접 입장) 또는 head 선행 fetch(게이트)로 이미 받아
-   첫 화면을 API 왕복 없이 그린다. */
+   첫 화면은 로컬 캐시/인라인/선행 fetch 중 가장 최신인 것으로 즉시 그리고,
+   동기화는 배경에서 한다. 실패 백오프는 짧게 시작해 10초 대기를 만들지 않는다. */
 async function pollLoop(){
-  let backoff=1000,first=true;
-  if(INLINE_STATE){
-    appendMessages(INLINE_STATE.messages,true);
-    applyState(INLINE_STATE);
-    first=false;loadOlder();
+  let backoff=300,first=true;
+  const cached=loadCache();
+  const cachedLast=cached?cached.messages[cached.messages.length-1].id:0;
+  const inlineLast=INLINE_STATE&&INLINE_STATE.messages.length
+    ?INLINE_STATE.messages[INLINE_STATE.messages.length-1].id:0;
+  if(cached&&cachedLast>=inlineLast){
+    appendMessages(cached.messages,true);applyState(cached);first=false;
+  }else if(INLINE_STATE){
+    appendMessages(INLINE_STATE.messages,true);applyState(INLINE_STATE);
+    saveCache(INLINE_STATE);first=false;
   }else if(window.__early){
-    const data=await window.__early.catch(()=>null);
+    /* 선행 fetch가 느리면 기다리지 않고 본 요청으로 넘어간다(병렬 경합) */
+    const data=await Promise.race([window.__early.catch(()=>null),
+      new Promise(r=>setTimeout(()=>r(null),1200))]);
     if(data&&data.messages){
-      appendMessages(data.messages,true);
-      applyState(data);
-      first=false;loadOlder();
+      appendMessages(data.messages,true);applyState(data);
+      saveCache(data);first=false;
     }
+  }
+  if(!first){
+    /* 즉시 렌더 후 배경 동기화: 최근 30개로 누락/상태를 맞추고 과거는 유휴 로딩 */
+    api("/api/messages?since=0&limit=30").then(data=>{
+      appendMessages(data.messages,false);applyState(data);saveCache(data);
+    }).catch(()=>{});
+    deferOlder();
   }
   for(;;){
     try{
       const data=await api("/api/messages?since="+(first?0:lastId)+
         "&limit="+(first?30:100)+(first?"":"&wait=25"));
       appendMessages(data.messages,first);
-      applyState(data);
-      if(first)loadOlder();
-      first=false;backoff=1000;
+      applyState(data);saveCache(data);
+      if(first)deferOlder();
+      first=false;backoff=300;
     }catch(e){
       await new Promise(r=>setTimeout(r,backoff));
-      backoff=Math.min(backoff*2,10000);
+      backoff=Math.min(backoff*2,5000);
     }
   }
 }
@@ -335,7 +385,8 @@ async function send(){
       client_msg_id:Date.now()+"-"+Math.random().toString(36).slice(2,10)})});
     input.value="";pendingAttachment=null;$("attach-name").style.display="none";
     autoResize();
-    if(data.message){appendMessages([data.message],false);box.scrollTop=box.scrollHeight;}
+    if(data.message){appendMessages([data.message],false);box.scrollTop=box.scrollHeight;
+      saveCache({messages:[data.message]});}
   }catch(e){alert(e.message);}
   sending=false;updateSendState();input.focus();
 }
