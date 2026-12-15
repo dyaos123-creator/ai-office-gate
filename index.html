@@ -103,8 +103,6 @@ const authHeaders=()=>{const h={"serveo-skip-browser-warning":"true"};
 const fileUrl=u=>authToken?API_BASE+u+"?token="+encodeURIComponent(authToken):API_BASE+u;
 /* 게이트(교차 출처)에서는 API_BASE가 주입된다. 그 경우 토큰을 쿼리로 보내고
    단순 요청(simple request)으로 만들어 CORS 사전요청(터널 왕복 1회)을 없앤다. */
-const CROSS_ORIGIN=typeof API_BASE!=="undefined";
-const INLINE_STATE=/*__INLINE__*/null;
 
 // 고정 입구 서빙용: API는 인라인된 고정 터널 주소로 호출한다.
 let API_BASE = "https://ai-office-dyaos-7f3k.serveousercontent.com";
@@ -116,6 +114,8 @@ async function resolveApiBase() {
   } catch (e) { /* 기존 주소 유지 */ }
 }
 
+const CROSS_ORIGIN=typeof API_BASE!=="undefined";
+const INLINE_STATE=/*__INLINE__*/null;
 const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function highlight(text){return mentionRe?esc(text).replace(mentionRe,'<span class="mention">$&</span>'):esc(text);}
 function fmtTime(ts){const d=new Date(ts*1000);
