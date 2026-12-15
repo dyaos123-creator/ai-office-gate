@@ -49,7 +49,7 @@ background:var(--accent);color:#14181f;font-size:15px;font-weight:700;cursor:poi
 #send-btn:active{filter:brightness(1.08)} #send-btn:disabled{opacity:.35;cursor:default}
 </style>
 <link rel="preconnect" href="https://ai-office-dyaos-7f3k.serveousercontent.com" crossorigin>
-<script>window.__early=(function(){try{var t=new URLSearchParams(location.search).get("token")||sessionStorage.getItem("aio_token")||"";if(!t)return null;return fetch("https://ai-office-dyaos-7f3k.serveousercontent.com/api/messages?since=0&limit=30&token="+encodeURIComponent(t)).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});}catch(e){return null;}})();</script>
+<script>window.__early=(function(){try{var t=new URLSearchParams(location.search).get("token")||sessionStorage.getItem("aio_token")||"";if(!t)return null;return fetch("https://ai-office-dyaos-7f3k.serveousercontent.com/api/messages?since=0&limit=30&token="+encodeURIComponent(t)).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});}catch(e){return null;}})();setTimeout(function(){try{if(window.__aio_ready)return;if(sessionStorage.getItem("aio_reload"))return;sessionStorage.setItem("aio_reload","1");var t=new URLSearchParams(location.search).get("token")||sessionStorage.getItem("aio_token")||"";location.replace(location.pathname+"?v="+Date.now()+(t?"&token="+encodeURIComponent(t):""));}catch(e){}},4000);</script>
 </head>
 <body>
 <header>
@@ -67,7 +67,7 @@ background:var(--accent);color:#14181f;font-size:15px;font-weight:700;cursor:poi
     <button class="icon-btn" id="attach-btn" type="button" title="파일 첨부">＋</button>
     <button class="icon-btn" id="mic-btn" type="button" title="음성 입력" style="display:none">🎤</button>
     <textarea id="input" rows="1" placeholder="지시를 입력하세요"></textarea>
-    <button id="send-btn" type="button">전송</button>
+    <button id="send-btn" type="button" disabled>전송</button>
   </div>
   <input type="file" id="file-input" hidden>
 </footer>
@@ -365,9 +365,17 @@ async function pollLoop(){
         "&limit="+(first?30:100)+(first?"":"&wait=25"));
       appendMessages(data.messages,first);
       applyState(data);saveCache(data);
+      const notice=$("load-notice");if(notice)notice.remove();
       if(first)deferOlder();
       first=false;backoff=300;
     }catch(e){
+      /* 첫 로딩 실패를 검은 화면으로 두지 않는다: 상태와 재시도를 표시 */
+      if(first&&!msgEls.size&&!$("load-notice")){
+        const d=document.createElement("div");d.id="load-notice";
+        d.style.cssText="color:var(--sub);text-align:center;padding:40px 16px;font-size:14px;line-height:1.6";
+        d.textContent="메시지를 불러오지 못해 다시 시도 중입니다… ("+(e.message||e)+")";
+        box.appendChild(d);
+      }
       await new Promise(r=>setTimeout(r,backoff));
       backoff=Math.min(backoff*2,5000);
     }
@@ -427,6 +435,8 @@ if(SR){const mic=$("mic-btn");mic.style.display="";
       input.focus();autoResize();updateSendState();};
     rec.onerror=()=>alert("음성 인식에 실패했습니다.");rec.start();};}
 updateSendState();
+window.__aio_ready=true;   /* 게이트 워치독: 본 스크립트 생존 신호 */
+try{sessionStorage.removeItem("aio_reload");}catch(e){}
 pollLoop();
 </script>
 </body>
