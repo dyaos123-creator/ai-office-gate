@@ -5,172 +5,62 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AI 업무방</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  :root {
-    --bg: #0d1015; --panel: #141922; --panel2: #1c2330; --line: #262f3f;
-    --text: #f3f4f6; --sub: #98a2b3; --accent: #e9a348; --danger: #ff6569;
-    --ok: #43c79a; --mine: #26304d;
-  }
-  html, body { overscroll-behavior: none; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
-      "Malgun Gothic", "Noto Sans KR", sans-serif;
-    background: var(--bg); color: var(--text);
-    display: flex; flex-direction: column;
-    height: var(--app-height, 100dvh);
-    touch-action: manipulation;
-  }
-  button { touch-action: manipulation; font-family: inherit; }
-
-  header {
-    background: var(--panel); border-bottom: 1px solid var(--line);
-    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
-    flex: none;
-  }
-  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
-  #stop-btn {
-    border: 1px solid var(--line); color: var(--sub); background: transparent;
-    border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 600;
-    cursor: pointer; white-space: nowrap; min-height: 34px;
-  }
-  #stop-btn.on { background: var(--danger); border-color: var(--danger); color: #fff; }
-  #stop-btn:disabled { opacity: .4; cursor: default; }
-  #participants {
-    display: flex; gap: 16px; overflow-x: auto; padding: 12px 2px 2px;
-    scrollbar-width: none; -webkit-overflow-scrolling: touch;
-  }
-  #participants::-webkit-scrollbar { display: none; }
-  .chip { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-  .avatar {
-    width: 34px; height: 34px; border-radius: 50%; flex: none;
-    display: flex; align-items: center; justify-content: center;
-    font-weight: 700; font-size: 14px; color: #14181f; position: relative;
-  }
-  .avatar .dot {
-    position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px;
-    border-radius: 50%; border: 2px solid var(--panel); background: #5a6474;
-  }
-  .avatar .dot.on { background: var(--ok); }
-  .chip .who { line-height: 1.3; }
-  .chip .who b { font-size: 13px; font-weight: 600; }
-  .chip .who span { display: block; font-size: 11px; color: var(--sub); }
-
-  #stop-banner {
-    display: none; background: #3a1d22; color: #ffb3b6; text-align: center;
-    padding: 8px 16px; font-size: 13.5px; font-weight: 600; flex: none;
-  }
-  #pinned-bar {
-    display: none; background: var(--panel); border-bottom: 1px solid var(--line);
-    padding: 9px 16px; font-size: 13.5px; flex: none;
-  }
-  #pinned-bar .pin-head { color: var(--accent); font-weight: 700; cursor: pointer; }
-  #pinned-list { margin-top: 4px; display: none; }
-  #pinned-list.open { display: block; }
-  .pinned-item {
-    padding: 7px 0; border-top: 1px solid var(--line); cursor: pointer;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .pinned-item b { margin-right: 6px; }
-
-  #messages {
-    flex: 1; min-height: 0; overflow-y: auto; padding: 16px;
-    overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-  }
-  .msg { display: flex; gap: 10px; margin-bottom: 18px; }
-  .msg .avatar { width: 36px; height: 36px; }
-  .msg .body { min-width: 0; flex: 1; }
-  .msg .meta {
-    font-size: 13px; margin-bottom: 4px; display: flex; flex-wrap: wrap;
-    gap: 6px; align-items: baseline;
-  }
-  .msg .meta b { font-size: 13.5px; font-weight: 600; }
-  .msg .meta .role { color: var(--sub); font-size: 11.5px; }
-  .msg .meta time { color: var(--sub); font-size: 11px; }
-  .msg .meta .actions { margin-left: auto; display: flex; gap: 2px; }
-  .msg .meta .actions button {
-    background: none; border: none; color: var(--sub); font-size: 11.5px;
-    cursor: pointer; padding: 4px 5px; opacity: .85;
-  }
-  .msg .meta .actions button:hover { color: var(--text); opacity: 1; }
-  .bubble {
-    background: var(--panel2); border-radius: 6px 16px 16px 16px;
-    padding: 10px 13px; font-size: 15px; line-height: 1.55;
-    white-space: pre-wrap; overflow-wrap: anywhere; display: inline-block;
-    max-width: 100%;
-  }
-  .msg.mine .bubble { background: var(--mine); }
-  .mention { color: var(--accent); font-weight: 700; }
-  .bubble img {
-    max-width: min(320px, 100%); max-height: 360px; width: auto; height: auto;
-    border-radius: 12px; display: block; margin-top: 6px;
-  }
-  .bubble a.file { color: #8ab8ff; }
-  .reply-ref { font-size: 12px; color: var(--sub); margin-bottom: 3px; }
-
-  footer {
-    background: var(--panel); border-top: 1px solid var(--line);
-    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-    flex: none;
-  }
-  #mention-btns {
-    display: flex; gap: 7px; overflow-x: auto; padding-bottom: 8px;
-    scrollbar-width: none; -webkit-overflow-scrolling: touch;
-  }
-  #mention-btns::-webkit-scrollbar { display: none; }
-  #mention-btns button {
-    border: 1px solid var(--line); background: transparent; color: var(--sub);
-    border-radius: 999px; padding: 0 13px; min-height: 38px;
-    font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap;
-  }
-  #mention-btns button:active { background: var(--panel2); color: var(--text); }
-  #attach-name {
-    font-size: 12.5px; color: var(--sub); padding: 0 4px 8px; display: none;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .input-row { display: flex; gap: 8px; align-items: flex-end; }
-  .icon-btn {
-    width: 44px; height: 44px; flex: none; border-radius: 50%;
-    border: none; background: var(--panel2); color: var(--sub);
-    font-size: 18px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .icon-btn:active { color: var(--text); }
-  #input {
-    flex: 1; min-width: 0; min-height: 44px; max-height: 120px; resize: none;
-    background: var(--panel2); border: 1px solid transparent; border-radius: 22px;
-    color: var(--text); padding: 11px 15px; font-size: 16px; line-height: 1.4;
-    font-family: inherit; outline: none;
-  }
-  #input:focus { border-color: #3d4a63; }
-  #input:disabled { opacity: .5; }
-  #send-btn {
-    height: 44px; min-width: 74px; padding: 0 18px; border: none; border-radius: 22px;
-    background: var(--accent); color: #14181f;
-    font-size: 15px; font-weight: 700; cursor: pointer; flex: none;
-    user-select: none; -webkit-user-select: none;
-  }
-  #send-btn:active { filter: brightness(1.08); }
-  #send-btn:disabled { opacity: .35; cursor: default; }
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent} :root{--bg:#0d1015;--panel:#141922;--panel2:#1c2330;--line:#262f3f;--text:#f3f4f6;
+--sub:#98a2b3;--accent:#e9a348;--danger:#ff6569;--ok:#43c79a;--mine:#26304d} html,body{overscroll-behavior:none}
+body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic", "Noto Sans KR",sans-serif;background:var(--bg);color:var(--text);display:flex;
+flex-direction:column;height:var(--app-height,100dvh);touch-action:manipulation} button{touch-action:manipulation;font-family:inherit}
+header{background:var(--panel);border-bottom:1px solid var(--line);flex:none; padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+.title-row{display:flex;align-items:center;justify-content:space-between;gap:10px} h1{font-size:17px;font-weight:700;letter-spacing:-.2px}
+#stop-btn{border:1px solid var(--line);color:var(--sub);background:transparent; border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;
+white-space:nowrap;min-height:34px} #stop-btn.on{background:var(--danger);border-color:var(--danger);color:#fff}
+#stop-btn:disabled{opacity:.4;cursor:default} #participants{display:flex;gap:16px;overflow-x:auto;padding:12px 2px 2px;
+scrollbar-width:none;-webkit-overflow-scrolling:touch} #participants::-webkit-scrollbar,#mention-btns::-webkit-scrollbar{display:none}
+.chip{display:flex;align-items:center;gap:8px;white-space:nowrap} .avatar{width:34px;height:34px;border-radius:50%;flex:none;display:flex;align-items:center;
+justify-content:center;font-weight:700;font-size:14px;color:#14181f;position:relative} .avatar .dot{position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;
+border:2px solid var(--panel);background:#5a6474} .avatar .dot.on{background:var(--ok)}
+.chip .who{line-height:1.3}.chip .who b{font-size:13px;font-weight:600} .chip .who span{display:block;font-size:11px;color:var(--sub)}
+#stop-banner{display:none;background:#3a1d22;color:#ffb3b6;text-align:center; padding:8px 16px;font-size:13.5px;font-weight:600;flex:none}
+#pinned-bar{display:none;background:var(--panel);border-bottom:1px solid var(--line); padding:9px 16px;font-size:13.5px;flex:none}
+#pinned-bar .pin-head{color:var(--accent);font-weight:700;cursor:pointer} #pinned-list{margin-top:4px;display:none}#pinned-list.open{display:block}
+.pinned-item{padding:7px 0;border-top:1px solid var(--line);cursor:pointer; white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinned-item b{margin-right:6px} #messages{flex:1;min-height:0;overflow-y:auto;padding:16px;overscroll-behavior:contain;
+-webkit-overflow-scrolling:touch} .msg{display:flex;gap:10px;margin-bottom:18px;content-visibility:auto;contain-intrinsic-size:auto 72px}
+.msg .avatar{width:36px;height:36px} .msg .body{min-width:0;flex:1}
+.msg .meta{font-size:13px;margin-bottom:4px;display:flex;flex-wrap:wrap;gap:6px;align-items:baseline} .msg .meta b{font-size:13.5px;font-weight:600}
+.msg .meta .role{color:var(--sub);font-size:11.5px} .msg .meta time{color:var(--sub);font-size:11px}
+.msg .meta .actions{margin-left:auto;display:flex;gap:2px} .msg .meta .actions button{background:none;border:none;color:var(--sub);font-size:11.5px;
+cursor:pointer;padding:4px 5px;opacity:.85} .msg .meta .actions button:hover{color:var(--text);opacity:1}
+.bubble{background:var(--panel2);border-radius:6px 16px 16px 16px;padding:10px 13px; font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;
+display:inline-block;max-width:100%} .msg.mine .bubble{background:var(--mine)}
+.mention{color:var(--accent);font-weight:700} .bubble img{max-width:min(320px,100%);max-height:360px;width:auto;height:auto;
+border-radius:12px;display:block;margin-top:6px} .bubble a.file{color:#8ab8ff}
+.reply-ref{font-size:12px;color:var(--sub);margin-bottom:3px} footer{background:var(--panel);border-top:1px solid var(--line);flex:none;
+padding:8px 12px calc(8px + env(safe-area-inset-bottom))} #mention-btns{display:flex;gap:7px;overflow-x:auto;padding-bottom:8px;
+scrollbar-width:none;-webkit-overflow-scrolling:touch} #mention-btns button{border:1px solid var(--line);background:transparent;color:var(--sub);
+border-radius:999px;padding:0 13px;min-height:38px;font-size:13px;font-weight:500; cursor:pointer;white-space:nowrap}
+#mention-btns button:active{background:var(--panel2);color:var(--text)} #attach-name{font-size:12.5px;color:var(--sub);padding:0 4px 8px;display:none;
+white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .input-row{display:flex;gap:8px;align-items:flex-end}
+.icon-btn{width:44px;height:44px;flex:none;border-radius:50%;border:none; background:var(--panel2);color:var(--sub);font-size:18px;cursor:pointer;
+display:flex;align-items:center;justify-content:center} .icon-btn:active{color:var(--text)}
+#input{flex:1;min-width:0;min-height:44px;max-height:120px;resize:none; background:var(--panel2);border:1px solid transparent;border-radius:22px;color:var(--text);
+padding:11px 15px;font-size:16px;line-height:1.4;font-family:inherit;outline:none} #input:focus{border-color:#3d4a63}
+#input:disabled{opacity:.5} #send-btn{height:44px;min-width:74px;padding:0 18px;border:none;border-radius:22px;
+background:var(--accent);color:#14181f;font-size:15px;font-weight:700;cursor:pointer; flex:none;user-select:none;-webkit-user-select:none}
+#send-btn:active{filter:brightness(1.08)} #send-btn:disabled{opacity:.35;cursor:default}
 </style>
 </head>
 <body>
 <header>
-  <div class="title-row">
-    <h1 id="room-name">AI 업무방</h1>
-    <button id="stop-btn" type="button">긴급 중지</button>
-  </div>
+  <div class="title-row"><h1 id="room-name">AI 업무방</h1>
+    <button id="stop-btn" type="button">긴급 중지</button></div>
   <div id="participants"></div>
 </header>
 <div id="stop-banner">긴급 중지 상태입니다. 방장만 메시지를 보낼 수 있습니다.</div>
-<div id="pinned-bar">
-  <span class="pin-head" id="pin-toggle">📌 고정된 안건 <span id="pin-count"></span></span>
-  <div id="pinned-list"></div>
-</div>
+<div id="pinned-bar"><span class="pin-head" id="pin-toggle">📌 고정된 안건 <span id="pin-count"></span></span>
+  <div id="pinned-list"></div></div>
 <main id="messages"></main>
 <footer>
-  <div id="mention-btns"></div>
-  <div id="attach-name"></div>
+  <div id="mention-btns"></div><div id="attach-name"></div>
   <div class="input-row">
     <button class="icon-btn" id="attach-btn" type="button" title="파일 첨부">＋</button>
     <button class="icon-btn" id="mic-btn" type="button" title="음성 입력" style="display:none">🎤</button>
@@ -179,53 +69,36 @@
   </div>
   <input type="file" id="file-input" hidden>
 </footer>
-
 <script>
 "use strict";
-const $ = (id) => document.getElementById(id);
-let me = null, participants = [], lastId = 0, emergencyStop = false;
-let pendingAttachment = null, sending = false;
-let participantsSig = "", pinnedSig = "";
-const msgEls = new Map();
+const $=id=>document.getElementById(id), input=$("input"), box=$("messages");
+let me=null,participants=[],lastId=0,emergencyStop=false,pendingAttachment=null,sending=false;
+let partSig="",pinnedSig="",stateSig="",mentionRe=null,composing=false,lastHeight=44,lastSendDisabled=null;
+const msgEls=new Map();
 
-// 키보드가 올라와도 입력 영역이 가려지지 않도록 실제 보이는 높이에 맞춘다.
-function fitViewport() {
-  const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-  document.documentElement.style.setProperty("--app-height", h + "px");
-  const box = $("messages");
-  if (box.scrollHeight - box.scrollTop - box.clientHeight < 240) {
-    requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
-  }
+/* 키보드 대응: 높이가 실제로 바뀔 때만 반영, 타이핑/포커스 중에는 스크롤을 건드리지 않는다 */
+let lastAppH=0;
+function fitViewport(){
+  const h=Math.round(window.visualViewport?window.visualViewport.height:window.innerHeight);
+  if(Math.abs(h-lastAppH)<2)return;
+  lastAppH=h;
+  document.documentElement.style.setProperty("--app-height",h+"px");
+  if(document.activeElement!==input&&box.scrollHeight-box.scrollTop-box.clientHeight<240)
+    requestAnimationFrame(()=>{box.scrollTop=box.scrollHeight;});
 }
-if (window.visualViewport) {
-  window.visualViewport.addEventListener("resize", fitViewport);
-}
-window.addEventListener("orientationchange", () => setTimeout(fitViewport, 100));
+if(window.visualViewport)window.visualViewport.addEventListener("resize",fitViewport);
+window.addEventListener("orientationchange",()=>setTimeout(fitViewport,100));
 fitViewport();
 
-// 토큰 폴백: 쿠키가 막히는 임베드 환경에서도 동작하도록 URL의 토큰을
-// sessionStorage에 보관하고 Authorization 헤더로 보낸다.
-let authToken = "";
-try { authToken = sessionStorage.getItem("aio_token") || ""; } catch (e) {}
-(function () {
-  const t = new URLSearchParams(location.search).get("token");
-  if (t) {
-    authToken = t;
-    try { sessionStorage.setItem("aio_token", t); } catch (e) {}
-    history.replaceState(null, "", location.pathname);
-  }
-})();
-function authHeaders() {
-  // serveo 경고 페이지는 이 헤더가 있으면 쿠키 없이 건너뛴다 (실측 확인).
-  const h = {"serveo-skip-browser-warning": "true"};
-  if (authToken) h["Authorization"] = "Bearer " + authToken;
-  return h;
-}
-function fileUrl(url) {
-  const full = API_BASE + url;
-  return authToken ? full + "?token=" + encodeURIComponent(authToken) : full;
-}
-
+/* 토큰: 쿠키 차단 임베드에서도 동작하도록 sessionStorage+Authorization 헤더 */
+let authToken="";
+try{authToken=sessionStorage.getItem("aio_token")||"";}catch(e){}
+(function(){const t=new URLSearchParams(location.search).get("token");
+  if(t){authToken=t;try{sessionStorage.setItem("aio_token",t);}catch(e){}
+    history.replaceState(null,"",location.pathname);}})();
+const authHeaders=()=>{const h={"serveo-skip-browser-warning":"true"};
+  if(authToken)h.Authorization="Bearer "+authToken;return h;};
+const fileUrl=u=>authToken?API_BASE+u+"?token="+encodeURIComponent(authToken):API_BASE+u;
 
 // 고정 입구 서빙용: API는 address.json이 가리키는 터널 주소로 호출한다.
 let API_BASE = "";
@@ -237,272 +110,203 @@ async function resolveApiBase() {
   } catch (e) { /* 다음 폴링에서 재시도 */ }
 }
 
-function esc(s) {
-  return s.replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
-function highlightMentions(text) {
-  let out = esc(text);
-  const names = participants.map(p => p.name).concat(["전체", "방장"]);
-  names.sort((a, b) => b.length - a.length);
-  for (const n of names) {
-    const re = new RegExp("@" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
-    out = out.replace(re, (m) => '<span class="mention">' + m + "</span>");
-  }
-  return out;
-}
-function fmtTime(ts) {
-  const d = new Date(ts * 1000), now = new Date();
-  const hm = d.toLocaleTimeString("ko-KR", {hour: "numeric", minute: "2-digit"});
-  if (d.toDateString() === now.toDateString()) return hm;
-  return (d.getMonth() + 1) + ". " + d.getDate() + ". " + hm;
-}
-async function api(path, opts) {
-  const merged = Object.assign({}, opts || {});
-  merged.headers = Object.assign({"Content-Type": "application/json"}, authHeaders(), merged.headers || {});
-  if (!API_BASE) await resolveApiBase();
-  const res = await fetch(API_BASE + path, merged);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function highlight(text){return mentionRe?esc(text).replace(mentionRe,'<span class="mention">$&</span>'):esc(text);}
+function fmtTime(ts){const d=new Date(ts*1000);
+  const hm=d.toLocaleTimeString("ko-KR",{hour:"numeric",minute:"2-digit"});
+  return d.toDateString()===new Date().toDateString()?hm:(d.getMonth()+1)+". "+d.getDate()+". "+hm;}
+async function api(path,opts){
+  const merged=Object.assign({},opts||{});
+  merged.headers=Object.assign({"Content-Type":"application/json"},authHeaders(),merged.headers||{});
+  if(!API_BASE)await resolveApiBase();
+  const res=await fetch(API_BASE+path,merged),data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||("HTTP "+res.status));
   return data;
 }
 
-function autoResize() {
-  const input = $("input");
-  input.style.height = "auto";
-  input.style.height = Math.min(input.scrollHeight, 120) + "px";
+/* 입력 보호: 한 줄 입력에서는 리플로우 없이, 높이가 바뀔 때만 DOM을 건드린다 */
+function autoResize(){
+  if(!input.value.includes("\n")){if(lastHeight!==44){lastHeight=44;input.style.height="44px";}return;}
+  input.style.height="auto";
+  const h=Math.min(input.scrollHeight,120);
+  input.style.height=h+"px";lastHeight=h;
 }
-function updateSendState() {
-  const blocked = emergencyStop && me && !me.is_owner;
-  const hasContent = $("input").value.trim().length > 0 || !!pendingAttachment;
-  $("send-btn").disabled = blocked || sending || !hasContent;
+function updateSendState(){
+  const dis=(emergencyStop&&me&&!me.is_owner)||sending||!(input.value.trim()||pendingAttachment);
+  if(dis!==lastSendDisabled){lastSendDisabled=dis;$("send-btn").disabled=dis;}
 }
+input.addEventListener("compositionstart",()=>{composing=true;});
+input.addEventListener("compositionend",()=>{composing=false;autoResize();updateSendState();});
+input.addEventListener("input",()=>{if(!composing)autoResize();updateSendState();});
+input.addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&!composing){e.preventDefault();send();}});
 
-function renderParticipants() {
-  const sig = (me ? me.id : "") + "|" +
-    participants.map(p => p.id + ":" + (p.connected ? 1 : 0)).join(",");
-  if (sig === participantsSig) return; // 폴링마다 DOM 재생성/스크롤 리셋 방지
-  participantsSig = sig;
-  $("participants").innerHTML = participants.map(p => `
-    <div class="chip">
-      <div class="avatar" style="background:${p.color}">${esc(p.name[0])}
-        <span class="dot ${p.connected ? "on" : ""}"></span></div>
-      <div class="who"><b>${esc(p.name)}</b>
-        <span>${esc(p.role)} · ${p.connected ? "연결됨" : "미연결"}</span></div>
-    </div>`).join("");
-  const btns = participants.filter(p => !me || p.id !== me.id).map(p => p.name).concat(["전체"]);
-  $("mention-btns").innerHTML = btns.map(n =>
-    `<button type="button" data-mention="${esc(n)}">@${esc(n)}</button>`).join("");
-  document.querySelectorAll("#mention-btns button").forEach(b => {
-    // pointerdown에서 처리해 입력창 포커스/키보드를 유지한다.
-    b.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      const input = $("input");
-      input.value = (input.value ? input.value.replace(/\s*$/, " ") : "") + "@" + b.dataset.mention + " ";
-      input.focus();
-      autoResize();
-      updateSendState();
-    });
-  });
+function renderParticipants(){
+  const sig=(me?me.id:"")+"|"+participants.map(p=>p.id+":"+(p.connected?1:0)).join(",");
+  if(sig===partSig)return;
+  partSig=sig;
+  const names=participants.map(p=>p.name).concat(["전체","방장"]).sort((a,b)=>b.length-a.length);
+  mentionRe=new RegExp("@(?:"+names.map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")","gi");
+  $("participants").innerHTML=participants.map(p=>
+    `<div class="chip"><div class="avatar" style="background:${p.color}">${esc(p.name[0])}`+
+    `<span class="dot ${p.connected?"on":""}"></span></div><div class="who"><b>${esc(p.name)}</b>`+
+    `<span>${esc(p.role)} · ${p.connected?"연결됨":"미연결"}</span></div></div>`).join("");
+  $("mention-btns").innerHTML=participants.filter(p=>!me||p.id!==me.id).map(p=>p.name)
+    .concat(["전체"]).map(n=>`<button type="button" data-mention="${esc(n)}">@${esc(n)}</button>`).join("");
 }
+/* 멘션 버튼: 위임 1회 등록, pointerdown으로 포커스/키보드 유지 */
+$("mention-btns").addEventListener("pointerdown",e=>{
+  const b=e.target.closest("button[data-mention]");if(!b)return;
+  e.preventDefault();
+  input.value=(input.value?input.value.replace(/\s*$/," "):"")+"@"+b.dataset.mention+" ";
+  input.focus();autoResize();updateSendState();
+});
 
-function renderPinned(pinned) {
-  const sig = pinned.map(m => m.id).join(",");
-  if (sig === pinnedSig) return;
-  pinnedSig = sig;
-  const bar = $("pinned-bar");
-  if (!pinned.length) { bar.style.display = "none"; return; }
-  bar.style.display = "block";
-  $("pin-count").textContent = pinned.length + "건";
-  $("pinned-list").innerHTML = pinned.map(m =>
-    `<div class="pinned-item" data-id="${m.id}"><b style="color:${m.color}">${esc(m.name)}</b>${esc(m.text || "(첨부 파일)")}</div>`
-  ).join("");
-  document.querySelectorAll(".pinned-item").forEach(el => {
-    el.onclick = () => {
-      const target = msgEls.get(Number(el.dataset.id));
-      if (target) target.scrollIntoView({behavior: "smooth", block: "center"});
-    };
-  });
+function renderPinned(pinned){
+  const sig=pinned.map(m=>m.id).join(",");
+  if(sig===pinnedSig)return;
+  pinnedSig=sig;
+  $("pinned-bar").style.display=pinned.length?"block":"none";
+  if(!pinned.length)return;
+  $("pin-count").textContent=pinned.length+"건";
+  $("pinned-list").innerHTML=pinned.map(m=>
+    `<div class="pinned-item" data-id="${m.id}"><b style="color:${m.color}">${esc(m.name)}</b>${esc(m.text||"(첨부 파일)")}</div>`).join("");
 }
-$("pin-toggle").onclick = () => $("pinned-list").classList.toggle("open");
+$("pinned-list").addEventListener("click",e=>{
+  const el=e.target.closest(".pinned-item");if(!el)return;
+  const t=msgEls.get(Number(el.dataset.id));
+  if(t)t.scrollIntoView({behavior:"smooth",block:"center"});
+});
+$("pin-toggle").onclick=()=>$("pinned-list").classList.toggle("open");
 
-function messageEl(m) {
-  const wrap = document.createElement("div");
-  wrap.className = "msg" + (me && m.participant_id === me.id ? " mine" : "");
-  const canDelete = me && (me.is_owner || m.participant_id === me.id);
-  let attachHtml = "";
-  if (m.attachment) {
-    if ((m.attachment.mime || "").startsWith("image/")) {
-      attachHtml = `<img src="${fileUrl(m.attachment.url)}" alt="${esc(m.attachment.filename)}">`;
-    } else {
-      attachHtml = `<a class="file" href="${fileUrl(m.attachment.url)}" download="${esc(m.attachment.filename)}">📎 ${esc(m.attachment.filename)}</a>`;
-    }
-  }
-  wrap.innerHTML = `
-    <div class="avatar" style="background:${m.color}">${esc(m.name[0])}</div>
-    <div class="body">
-      <div class="meta">
-        <b style="color:${m.color}">${esc(m.name)}</b>
-        <span class="role">${esc(m.role)}</span>
-        <time>${fmtTime(m.created_at)}</time>
-        <span class="actions">
-          <button type="button" data-act="pin">${m.pinned ? "고정 해제" : "안건 고정"}</button>
-          ${canDelete ? '<button type="button" data-act="delete">삭제</button>' : ""}
-        </span>
-      </div>
-      ${m.reply_to ? `<div class="reply-ref">↩ #${m.reply_to}에 대한 답글</div>` : ""}
-      <div class="bubble">${highlightMentions(m.text)}${attachHtml}</div>
-    </div>`;
-  const pinBtn = wrap.querySelector('[data-act="pin"]');
-  pinBtn.onclick = async () => {
-    try {
-      await api(`/api/messages/${m.id}/pin`, {method: "POST", body: JSON.stringify({pinned: !m.pinned})});
-      m.pinned = !m.pinned;
-      pinBtn.textContent = m.pinned ? "고정 해제" : "안건 고정";
-      pinnedSig = ""; // 고정 바 갱신 강제
-      poll(false);
-    } catch (e) { alert(e.message); }
-  };
-  const del = wrap.querySelector('[data-act="delete"]');
-  if (del) del.onclick = async () => {
-    if (!confirm("이 메시지를 삭제할까요?")) return;
-    try {
-      await api(`/api/messages/${m.id}/delete`, {method: "POST", body: "{}"});
-      wrap.remove(); msgEls.delete(m.id);
-      pinnedSig = "";
-      poll(false);
-    } catch (e) { alert(e.message); }
-  };
+function messageEl(m){
+  const wrap=document.createElement("div");
+  wrap.className="msg"+(me&&m.participant_id===me.id?" mine":"");
+  const canDelete=me&&(me.is_owner||m.participant_id===me.id);
+  let att="";
+  if(m.attachment)att=(m.attachment.mime||"").startsWith("image/")
+    ?`<img src="${fileUrl(m.attachment.url)}" alt="${esc(m.attachment.filename)}">`
+    :`<a class="file" href="${fileUrl(m.attachment.url)}" download="${esc(m.attachment.filename)}">📎 ${esc(m.attachment.filename)}</a>`;
+  wrap.innerHTML=`<div class="avatar" style="background:${m.color}">${esc(m.name[0])}</div>
+    <div class="body"><div class="meta"><b style="color:${m.color}">${esc(m.name)}</b>
+    <span class="role">${esc(m.role)}</span><time>${fmtTime(m.created_at)}</time>
+    <span class="actions"><button type="button" data-act="pin">${m.pinned?"고정 해제":"안건 고정"}</button>
+    ${canDelete?'<button type="button" data-act="delete">삭제</button>':""}</span></div>
+    ${m.reply_to?`<div class="reply-ref">↩ #${m.reply_to}에 대한 답글</div>`:""}
+    <div class="bubble">${highlight(m.text)}${att}</div></div>`;
+  wrap.querySelector('[data-act="pin"]').onclick=async e=>{
+    try{await api(`/api/messages/${m.id}/pin`,{method:"POST",body:JSON.stringify({pinned:!m.pinned})});
+      m.pinned=!m.pinned;e.target.textContent=m.pinned?"고정 해제":"안건 고정";pinnedSig="";
+    }catch(err){alert(err.message);}};
+  const del=wrap.querySelector('[data-act="delete"]');
+  if(del)del.onclick=async()=>{
+    if(!confirm("이 메시지를 삭제할까요?"))return;
+    try{await api(`/api/messages/${m.id}/delete`,{method:"POST",body:"{}"});
+      wrap.remove();msgEls.delete(m.id);pinnedSig="";
+    }catch(err){alert(err.message);}};
   return wrap;
 }
 
-function applyState(data) {
-  me = data.me; participants = data.participants;
-  emergencyStop = data.emergency_stop;
-  $("room-name").textContent = data.room_name || "AI 업무방";
-  document.title = data.room_name || "AI 업무방";
-  renderParticipants();
-  renderPinned(data.pinned || []);
-  const btn = $("stop-btn");
-  btn.classList.toggle("on", emergencyStop);
-  btn.textContent = emergencyStop ? "긴급 중지 해제" : "긴급 중지";
-  btn.disabled = !me.is_owner;
-  btn.title = me.is_owner ? "" : "방장만 제어할 수 있습니다";
-  $("stop-banner").style.display = emergencyStop ? "block" : "none";
-  $("input").disabled = emergencyStop && !me.is_owner;
+/* 새 메시지 추가만 한다. 입력창/포커스/조합 중 텍스트는 절대 건드리지 않는다.
+   스크롤은 바닥 근처이고 입력 중이 아닐 때만 따라간다. */
+function appendMessages(list,force){
+  const nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<160;
+  const frag=document.createDocumentFragment();
+  for(const m of list){
+    if(m.id>lastId)lastId=m.id;
+    if(msgEls.has(m.id))continue;
+    const el=messageEl(m);msgEls.set(m.id,el);frag.appendChild(el);
+  }
+  if(frag.childNodes.length)box.appendChild(frag);
+  if(force||(nearBottom&&document.activeElement!==input&&!composing))
+    box.scrollTop=box.scrollHeight;
+}
+
+/* 상태 반영은 실제로 바뀐 경우에만 DOM을 건드린다.
+   특히 input.disabled를 폴링마다 토글하면 한글 조합(IME)이 끊긴다. */
+function applyState(data){
+  me=data.me;participants=data.participants;emergencyStop=data.emergency_stop;
+  renderParticipants();renderPinned(data.pinned||[]);
+  const sig=[data.room_name,emergencyStop,me.id,me.is_owner].join("|");
+  if(sig===stateSig){updateSendState();return;}
+  stateSig=sig;
+  $("room-name").textContent=data.room_name||"AI 업무방";
+  document.title=data.room_name||"AI 업무방";
+  const btn=$("stop-btn");
+  btn.classList.toggle("on",emergencyStop);
+  btn.textContent=emergencyStop?"긴급 중지 해제":"긴급 중지";
+  btn.disabled=!me.is_owner;
+  btn.title=me.is_owner?"":"방장만 제어할 수 있습니다";
+  $("stop-banner").style.display=emergencyStop?"block":"none";
+  input.disabled=emergencyStop&&!me.is_owner;
   updateSendState();
 }
 
-async function poll(force) {
-  try {
-    const data = await api("/api/messages?since=" + (force ? 0 : lastId) + "&limit=200");
-    const box = $("messages");
-    const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
-    if (force) { box.innerHTML = ""; msgEls.clear(); lastId = 0; }
-    for (const m of data.messages) {
-      if (msgEls.has(m.id)) continue;
-      const el = messageEl(m);
-      msgEls.set(m.id, el);
-      box.appendChild(el);
-      if (m.id > lastId) lastId = m.id;
+/* 롱폴링 단일 루프: 새 메시지가 오면 서버가 즉시 응답한다.
+   3초 고정 폴링(터널 왕복 반복) 제거, 겹침 실행 없음, 오류 시 백오프. */
+async function pollLoop(){
+  let backoff=1000,first=true;
+  for(;;){
+    try{
+      const data=await api("/api/messages?since="+(first?0:lastId)+"&limit=100"+(first?"":"&wait=25"));
+      appendMessages(data.messages,first);
+      applyState(data);
+      first=false;backoff=1000;
+    }catch(e){
+      await new Promise(r=>setTimeout(r,backoff));
+      backoff=Math.min(backoff*2,10000);
     }
-    applyState(data);
-    if (nearBottom || force) box.scrollTop = box.scrollHeight;
-  } catch (e) { /* 다음 폴링에서 재시도 */ }
+  }
 }
 
-async function send() {
-  if (sending) return;
-  const input = $("input");
-  const text = input.value.trim();
-  if (!text && !pendingAttachment) return;
-  sending = true;
-  updateSendState();
-  try {
-    await api("/api/messages", {method: "POST", body: JSON.stringify({
-      text, attachment_id: pendingAttachment ? pendingAttachment.attachment_id : null,
-    })});
-    input.value = "";
-    pendingAttachment = null; $("attach-name").style.display = "none";
+async function send(){
+  if(sending)return;
+  const text=input.value.trim();
+  if(!text&&!pendingAttachment)return;
+  sending=true;updateSendState();
+  try{
+    const data=await api("/api/messages",{method:"POST",body:JSON.stringify({text,
+      attachment_id:pendingAttachment?pendingAttachment.attachment_id:null,
+      client_msg_id:Date.now()+"-"+Math.random().toString(36).slice(2,10)})});
+    input.value="";pendingAttachment=null;$("attach-name").style.display="none";
     autoResize();
-    await poll(false);
-    const box = $("messages");
-    box.scrollTop = box.scrollHeight;
-  } catch (e) { alert(e.message); }
-  sending = false;
-  updateSendState();
-  input.focus(); // 연속 입력 가능하게 포커스 유지
+    if(data.message){appendMessages([data.message],false);box.scrollTop=box.scrollHeight;}
+  }catch(e){alert(e.message);}
+  sending=false;updateSendState();input.focus();
 }
-// click만 쓰면 키보드 열린 상태에서 첫 탭이 blur+레이아웃 이동으로 씹힌다.
-// pointerdown에서 preventDefault로 포커스를 유지한 채 바로 전송한다.
-let lastPointerSend = 0;
-$("send-btn").addEventListener("pointerdown", (e) => {
-  e.preventDefault();
-  lastPointerSend = Date.now();
-  send();
-});
-$("send-btn").addEventListener("click", () => {
-  if (Date.now() - lastPointerSend < 600) return; // pointerdown과 중복 방지
-  send();
-});
-$("input").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
-});
-$("input").addEventListener("input", () => { autoResize(); updateSendState(); });
+let lastPointerSend=0;
+$("send-btn").addEventListener("pointerdown",e=>{e.preventDefault();lastPointerSend=Date.now();send();});
+$("send-btn").addEventListener("click",()=>{if(Date.now()-lastPointerSend>=600)send();});
 
-$("attach-btn").onclick = () => $("file-input").click();
-$("file-input").onchange = async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  if (file.size > 10 * 1024 * 1024) { alert("파일은 10MB까지 첨부할 수 있습니다."); return; }
-  try {
-    const res = await fetch(API_BASE + "/api/upload?filename=" + encodeURIComponent(file.name), {
-      method: "POST",
-      headers: Object.assign({"Content-Type": file.type || "application/octet-stream"}, authHeaders()),
-      body: file,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
-    pendingAttachment = data;
-    const label = $("attach-name");
-    label.textContent = "첨부됨: " + file.name + " (전송을 누르면 함께 올라갑니다)";
-    label.style.display = "block";
-    updateSendState();
-  } catch (err) { alert(err.message); }
-  e.target.value = "";
+$("attach-btn").onclick=()=>$("file-input").click();
+$("file-input").onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  if(file.size>10*1024*1024){alert("파일은 10MB까지 첨부할 수 있습니다.");return;}
+  try{
+    const res=await fetch(API_BASE+"/api/upload?filename="+encodeURIComponent(file.name),{method:"POST",
+      headers:Object.assign({"Content-Type":file.type||"application/octet-stream"},authHeaders()),body:file});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(data.error||("HTTP "+res.status));
+    pendingAttachment=data;
+    const label=$("attach-name");
+    label.textContent="첨부됨: "+file.name+" (전송을 누르면 함께 올라갑니다)";
+    label.style.display="block";updateSendState();
+  }catch(err){alert(err.message);}
+  e.target.value="";
 };
-
-$("stop-btn").onclick = async () => {
-  if (!me || !me.is_owner) return;
-  try {
-    await api("/api/emergency-stop", {method: "POST", body: JSON.stringify({on: !emergencyStop})});
-    poll(false);
-  } catch (e) { alert(e.message); }
+$("stop-btn").onclick=async()=>{
+  if(!me||!me.is_owner)return;
+  try{await api("/api/emergency-stop",{method:"POST",body:JSON.stringify({on:!emergencyStop})});}
+  catch(e){alert(e.message);}
 };
-
-// 음성 입력 (브라우저가 지원할 때만)
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (SR) {
-  const mic = $("mic-btn");
-  mic.style.display = "";
-  mic.onclick = () => {
-    const rec = new SR();
-    rec.lang = "ko-KR"; rec.interimResults = false;
-    rec.onresult = (ev) => {
-      const text = ev.results[0][0].transcript;
-      const input = $("input");
-      input.value = (input.value ? input.value + " " : "") + text;
-      input.focus();
-      autoResize();
-      updateSendState();
-    };
-    rec.onerror = () => alert("음성 인식에 실패했습니다.");
-    rec.start();
-  };
-}
-
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){const mic=$("mic-btn");mic.style.display="";
+  mic.onclick=()=>{const rec=new SR();rec.lang="ko-KR";rec.interimResults=false;
+    rec.onresult=ev=>{input.value=(input.value?input.value+" ":"")+ev.results[0][0].transcript;
+      input.focus();autoResize();updateSendState();};
+    rec.onerror=()=>alert("음성 인식에 실패했습니다.");rec.start();};}
 updateSendState();
-resolveApiBase().then(() => poll(true));
-setInterval(() => poll(false), 3000);
+resolveApiBase().then(()=>pollLoop());
 </script>
 </body>
 </html>
