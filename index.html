@@ -48,8 +48,8 @@ padding:11px 15px;font-size:16px;line-height:1.4;font-family:inherit;outline:non
 background:var(--accent);color:#14181f;font-size:15px;font-weight:700;cursor:pointer; flex:none;user-select:none;-webkit-user-select:none}
 #send-btn:active{filter:brightness(1.08)} #send-btn:disabled{opacity:.35;cursor:default}
 </style>
-<link rel="preconnect" href="https://ai-office-dyaos-7f3k.serveousercontent.com" crossorigin>
-<script>window.__early=(function(){try{var t=new URLSearchParams(location.search).get("token")||sessionStorage.getItem("aio_token")||"";if(!t)return null;return fetch("https://ai-office-dyaos-7f3k.serveousercontent.com/api/messages?since=0&limit=30&token="+encodeURIComponent(t)).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});}catch(e){return null;}})();setTimeout(function(){try{if(window.__aio_ready)return;if(sessionStorage.getItem("aio_reload"))return;sessionStorage.setItem("aio_reload","1");var t=new URLSearchParams(location.search).get("token")||sessionStorage.getItem("aio_token")||"";location.replace(location.pathname+"?v="+Date.now()+(t?"&token="+encodeURIComponent(t):""));}catch(e){}},4000);</script>
+<link rel="preconnect" href="https://kqmfi-2606-54c1-1-eff--162-c7.free.pinggy.net" crossorigin>
+<script>window.__early=(function(){try{var t=new URLSearchParams(location.search).get("token")||sessionStorage.getItem("aio_token")||"";if(!t)return null;return fetch("https://kqmfi-2606-54c1-1-eff--162-c7.free.pinggy.net/api/messages?since=0&limit=30&token="+encodeURIComponent(t)).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});}catch(e){return null;}})();setTimeout(function(){try{if(window.__aio_ready)return;if(sessionStorage.getItem("aio_reload"))return;sessionStorage.setItem("aio_reload","1");var t=new URLSearchParams(location.search).get("token")||sessionStorage.getItem("aio_token")||"";location.replace(location.pathname+"?v="+Date.now()+(t?"&token="+encodeURIComponent(t):""));}catch(e){}},4000);</script>
 </head>
 <body>
 <header>
@@ -104,14 +104,29 @@ const fileUrl=u=>authToken?API_BASE+u+"?token="+encodeURIComponent(authToken):AP
 /* 게이트(교차 출처)에서는 API_BASE가 주입된다. 그 경우 토큰을 쿼리로 보내고
    단순 요청(simple request)으로 만들어 CORS 사전요청(터널 왕복 1회)을 없앤다. */
 
-// 고정 입구 서빙용: API는 인라인된 고정 터널 주소로 호출한다.
-let API_BASE = "https://ai-office-dyaos-7f3k.serveousercontent.com";
+// 고정 입구 서빙용: API는 인라인된 주 터널 주소로 호출한다.
+let API_BASE = "https://kqmfi-2606-54c1-1-eff--162-c7.free.pinggy.net";
+const API_CANDIDATES = ["https://ddb7b75bb1d520.app.lhr.life", "https://ai-office-dyaos-7f3k.serveousercontent.com", "https://kqmfi-2606-54c1-1-eff--162-c7.free.pinggy.net"];
 async function resolveApiBase() {
+  const list = API_CANDIDATES.slice();
   try {
     const r = await fetch("address.json?t=" + Date.now(), {cache: "no-store"});
     const d = await r.json();
-    if (d.url) API_BASE = d.url.replace(/\/$/, "");
-  } catch (e) { /* 기존 주소 유지 */ }
+    if (d.url) list.push(d.url.replace(/\/$/, ""));
+  } catch (e) { /* address.json 실패 시 후보만으로 복구 */ }
+  for (const cand of [...new Set(list)]) {
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 6000);
+      const res = await fetch(cand + "/api/participants?token=" +
+        encodeURIComponent(authToken), {signal: ctl.signal});
+      clearTimeout(timer);
+      if (res.ok && (res.headers.get("content-type") || "").includes("application/json")) {
+        API_BASE = cand;
+        return;
+      }
+    } catch (e) { /* 다음 후보 */ }
+  }
 }
 
 const CROSS_ORIGIN=typeof API_BASE!=="undefined";
