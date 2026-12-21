@@ -48,8 +48,8 @@ padding:11px 15px;font-size:16px;line-height:1.4;font-family:inherit;outline:non
 background:var(--accent);color:#14181f;font-size:15px;font-weight:700;cursor:pointer; flex:none;user-select:none;-webkit-user-select:none}
 #send-btn:active{filter:brightness(1.08)} #send-btn:disabled{opacity:.35;cursor:default}
 </style>
-<link rel="preconnect" href="https://ai-office-dyaos-7f3k.serveousercontent.com" crossorigin>
-<script>window.__early=(function(){try{var t=new URLSearchParams(location.search).get("token")||sessionStorage.getItem("aio_token")||"";if(!t)return null;return fetch("https://ai-office-dyaos-7f3k.serveousercontent.com/api/messages?since=0&limit=30&token="+encodeURIComponent(t)).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});}catch(e){return null;}})();setTimeout(function(){try{if(window.__aio_ready)return;if(sessionStorage.getItem("aio_reload"))return;sessionStorage.setItem("aio_reload","1");var t=new URLSearchParams(location.search).get("token")||sessionStorage.getItem("aio_token")||"";location.replace(location.pathname+"?v="+Date.now()+(t?"&token="+encodeURIComponent(t):""));}catch(e){}},4000);</script>
+<link rel="preconnect" href="https://lrglu-2606-54c1-1-9ba--2c7-21.free.pinggy.net" crossorigin>
+<script>window.__early=(function(){try{var t=new URLSearchParams(location.search).get("token")||sessionStorage.getItem("aio_token")||"";if(!t)return null;return fetch("https://lrglu-2606-54c1-1-9ba--2c7-21.free.pinggy.net/api/messages?since=0&limit=30&token="+encodeURIComponent(t)).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;});}catch(e){return null;}})();setTimeout(function(){try{if(window.__aio_ready)return;if(sessionStorage.getItem("aio_reload"))return;sessionStorage.setItem("aio_reload","1");var t=new URLSearchParams(location.search).get("token")||sessionStorage.getItem("aio_token")||"";location.replace(location.pathname+"?v="+Date.now()+(t?"&token="+encodeURIComponent(t):""));}catch(e){}},4000);</script>
 </head>
 <body>
 <header>
@@ -105,8 +105,8 @@ const fileUrl=u=>authToken?API_BASE+u+"?token="+encodeURIComponent(authToken):AP
    단순 요청(simple request)으로 만들어 CORS 사전요청(터널 왕복 1회)을 없앤다. */
 
 // 고정 입구 서빙용: API는 인라인된 주 터널 주소로 호출한다.
-let API_BASE = "https://ai-office-dyaos-7f3k.serveousercontent.com";
-const API_CANDIDATES = ["https://ai-office-dyaos-7f3k.serveousercontent.com", "https://1e7b45a73792a1.app.lhr.life"];
+let API_BASE = "https://lrglu-2606-54c1-1-9ba--2c7-21.free.pinggy.net";
+const API_CANDIDATES = ["https://ai-office-dyaos-7f3k.serveousercontent.com", "https://lrglu-2606-54c1-1-9ba--2c7-21.free.pinggy.net", "https://6ef9b6fce0a1df.app.lhr.life"];
 async function resolveApiBase() {
   const list = API_CANDIDATES.slice();
   try {
